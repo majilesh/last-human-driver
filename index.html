@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LAST HUMAN DRIVER — San Francisco 2036</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Title Overlay (live 3D city behind it) -->
+      <div id="title-overlay" class="overlay active">
+        <div class="title-badge">SAN FRANCISCO &bull; 2036 &bull; LEGACY PERMIT #0001</div>
+        <h1 class="game-title">LAST HUMAN<br /><span>DRIVER</span></h1>
+        <p class="game-tagline">
+          Everyone else is napping in autonomous pods.<br />
+          Deliver 3 warm crates of sourdough before the DMV revokes your keys.
+        </p>
+        <button id="start-btn" class="primary-btn">
+          DRIVE <span class="btn-hint">(SPACE / CLICK)</span>
+        </button>
+        <div class="controls-strip">
+          <span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> Drive</span>
+          <span><kbd>SPACE</kbd> Drift</span>
+          <span><kbd>SHIFT</kbd> Redline Boost</span>
+          <span><kbd>H</kbd> Honk (Lidar Panic!)</span>
+          <span><kbd>V</kbd> Exhaust Synth</span>
+          <span><kbd>C</kbd> Camera</span>
+          <span><kbd>M</kbd> Mute</span>
+        </div>
+      </div>
+
+      <!-- Gameplay HUD -->
+      <div id="hud" class="hidden">
+        <!-- Top-Left: Score & Permit Timer -->
+        <div class="hud-top-left">
+          <div class="hud-card timer-card">
+            <div class="hud-label">LEGACY PERMIT</div>
+            <div id="hud-timer" class="hud-big">02:30.0</div>
+          </div>
+          <div class="hud-card score-card">
+            <div class="score-row">
+              <div>
+                <div class="hud-label">HUMANITY SCORE</div>
+                <div id="hud-score" class="hud-med">0</div>
+              </div>
+              <div id="hud-mult-badge" class="mult-badge">1×</div>
+            </div>
+            <div class="bar-track mult-track">
+              <div id="hud-mult-fill" class="bar-fill mult-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Top-Center: Waypoint Compass & Delivery Progress -->
+        <div class="hud-top-center">
+          <div class="compass-shell">
+            <div class="compass-arrow-wrap">
+              <div id="compass-arrow" class="compass-arrow">&#9650;</div>
+            </div>
+            <div class="compass-info">
+              <div id="hud-checkpoint-step" class="compass-step">DELIVERY 1 / 3</div>
+              <div id="hud-checkpoint-name" class="compass-name">FERRY BUILDING</div>
+              <div id="hud-checkpoint-dist" class="compass-dist">180m</div>
+            </div>
+          </div>
+          <div id="politeness-wrap" class="politeness-wrap">
+            <div class="politeness-header">
+              <span>DMV POLITENESS VIOLATION</span>
+              <span id="politeness-status">TOLERATED</span>
+            </div>
+            <div class="bar-track">
+              <div id="politeness-fill" class="bar-fill politeness-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Top-Right: Sourdough Temp & Quick Toggles -->
+        <div class="hud-top-right">
+          <div class="hud-card sourdough-card">
+            <div class="hud-label">SOURDOUGH TEMP</div>
+            <div class="sourdough-row">
+              <span id="hud-sourdough-pct" class="hud-med">100%</span>
+              <span id="hud-sourdough-state" class="sourdough-tag">FRESH</span>
+            </div>
+            <div class="bar-track">
+              <div id="sourdough-fill" class="bar-fill sourdough-fill"></div>
+            </div>
+          </div>
+          <div class="hud-quick-keys">
+            <button id="btn-cam" class="mini-btn" title="Switch Camera (C)">CAM: CHASE</button>
+            <button id="btn-exhaust" class="mini-btn" title="Switch Exhaust Synth (V)">CIVIC '04</button>
+            <button id="btn-rec" class="mini-btn" title="Record 20s Clip with Audio">REC 20s</button>
+            <button id="btn-mute" class="mini-btn" title="Mute Audio (M)">SFX: ON</button>
+            <button id="btn-restart" class="mini-btn" title="Restart (R)">RESET</button>
+          </div>
+        </div>
+
+        <!-- Center Combo, Opening Honk Prompt & Alert Popups -->
+        <div id="honk-prompt" class="honk-prompt hidden">
+          PRESS <kbd>H</kbd> TO HONK &amp; PART THE ROBOTS!
+        </div>
+        <div id="combo-feed" class="combo-feed"></div>
+        <div id="banner-toast" class="banner-toast hidden"></div>
+
+        <!-- Bottom-Center: Deadpan SF Autonomous Dispatch Radio Ticker -->
+        <div class="dispatch-bar">
+          <span class="dispatch-tag">AV DISPATCH</span>
+          <span id="dispatch-text" class="dispatch-text">All 48 autonomous units gliding smoothly. Zero humans detected... wait.</span>
+        </div>
+
+        <!-- Bottom-Left: Speedometer, Gear, Boost & Honk Indicator -->
+        <div class="hud-bottom-left">
+          <div class="speedo-card">
+            <div class="speedo-main">
+              <div id="hud-speed" class="speed-num">0</div>
+              <div class="speed-unit">MPH</div>
+            </div>
+            <div class="speedo-meta">
+              <div class="gear-pill">GEAR <span id="hud-gear">1</span></div>
+              <div class="rpm-bar-track">
+                <div id="hud-rpm-fill" class="rpm-bar-fill"></div>
+              </div>
+              <div class="action-pills">
+                <span id="pill-boost" class="action-pill">SHIFT BOOST</span>
+                <span id="pill-drift" class="action-pill">SPACE DRIFT</span>
+                <span id="pill-honk" class="action-pill">H HONK</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom-Right: Live Mini-map -->
+        <div class="hud-bottom-right">
+          <div class="minimap-frame">
+            <canvas id="minimap-canvas" width="176" height="176"></canvas>
+            <div class="minimap-legend">
+              <span class="dot-player"></span>YOU
+              <span class="dot-av"></span>AV
+              <span class="dot-panic"></span>PANIC
+              <span class="dot-goal"></span>DROP
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- End-of-Run Official California DMV Legacy Human Citation -->
+      <div id="dmv-overlay" class="overlay hidden">
+        <div class="dmv-card citation-card">
+          <div class="citation-top-bar">
+            <span>STATE OF CALIFORNIA &bull; DEPT. OF AUTONOMOUS MOBILITY</span>
+            <span id="citation-number">CITATION #CA-2036-0001</span>
+          </div>
+          <div class="dmv-header">
+            <div class="dmv-seal">CA DMV<br />2036</div>
+            <div>
+              <div class="dmv-kicker">OFFICIAL LEGACY HUMAN DRIVING CITATION</div>
+              <h2 id="dmv-title" class="dmv-title">LEGACY DRIVER INCIDENT REVIEW</h2>
+            </div>
+          </div>
+          <div class="dmv-grade-row">
+            <div id="dmv-grade" class="dmv-grade">S</div>
+            <div class="dmv-grade-copy">
+              <div id="dmv-grade-label" class="dmv-grade-label">MENACE TO AUTONOMY</div>
+              <div id="dmv-verdict" class="dmv-verdict">
+                DMV Verdict: Permit Revoked — See You on the Robo-Bus
+              </div>
+            </div>
+          </div>
+          <div class="dmv-stats-grid">
+            <div class="dmv-stat">
+              <span class="stat-k">TOTAL SCORE</span>
+              <span id="stat-score" class="stat-v">0</span>
+            </div>
+            <div class="dmv-stat">
+              <span class="stat-k">RUN TIME</span>
+              <span id="stat-time" class="stat-v">00:00.0</span>
+            </div>
+            <div class="dmv-stat">
+              <span class="stat-k">PASSENGERS WOKEN</span>
+              <span id="stat-woken" class="stat-v">0</span>
+            </div>
+            <div class="dmv-stat">
+              <span class="stat-k">PEAK AIRTIME</span>
+              <span id="stat-airtime" class="stat-v">0.0s</span>
+            </div>
+            <div class="dmv-stat">
+              <span class="stat-k">CLEAN THREADS</span>
+              <span id="stat-threads" class="stat-v">0</span>
+            </div>
+            <div class="dmv-stat">
+              <span class="stat-k">SOURDOUGH FRESHNESS</span>
+              <span id="stat-sourdough" class="stat-v">100%</span>
+            </div>
+          </div>
+          <div class="dmv-footer">
+            <button id="download-citation-btn" class="secondary-btn">
+              DOWNLOAD CITATION PNG
+            </button>
+            <button id="play-again-btn" class="primary-btn">
+              PLAY AGAIN <span class="btn-hint">(SPACE / R)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
